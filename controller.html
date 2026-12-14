@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>RoboSoccer Bot Remote Controller</title>
+  <link rel="stylesheet" href="./css/controller.css">
+</head>
+<body>
+  <main class="connect-screen" id="connectScreen">
+    <div class="connect-card">
+      <h1>IKS <span>Bot Controller</span></h1>
+      <p>Enter the 5-digit room code shown on the Big Screen to drive the 4WD RoboSoccer bot in real time.</p>
+      <input
+        class="code-input"
+        id="codeInput"
+        type="text"
+        inputmode="numeric"
+        maxlength="6"
+        placeholder="48291"
+        autocomplete="one-time-code"
+        aria-label="Room Code"
+      >
+      <button class="connect-btn" id="connectBtn">CONNECT TO BOT</button>
+      <div class="status-msg" id="statusMsg">Works on same Wi-Fi or different networks</div>
+    </div>
+  </main>
+
+  <main class="pad-screen hidden" id="padScreen">
+    <header class="pad-top">
+      <div class="pad-badges">
+        <span class="badge live" id="roomBadge">CODE -----</span>
+        <span class="badge" id="viaBadge">Connecting</span>
+        <span class="badge" id="pingBadge">-- ms</span>
+        <span class="badge" id="goalBadge">Goals: 0</span>
+      </div>
+      <div class="pad-actions">
+        <button class="mini-btn" id="layoutBtn">Layout: Split RC</button>
+        <button class="mini-btn" id="fsBtn">Fullscreen</button>
+        <button class="mini-btn" id="disconnectBtn">Exit</button>
+      </div>
+    </header>
+
+    <section class="pad-body">
+      <!-- Split RC Layout (Default) -->
+      <div class="zone" id="rcZoneLeft">
+        <div class="rc-vertical">
+          <button class="ctrl-btn" data-act="f">&#9650;<small>FORWARD</small></button>
+          <button class="ctrl-btn" data-act="b">&#9660;<small>BACKWARD</small></button>
+        </div>
+      </div>
+
+      <div class="zone" id="rcZoneRight">
+        <div class="rc-right">
+          <button class="kick-btn" data-act="k">KICK<small>SERVO STRIKE</small></button>
+          <div class="steer-row">
+            <button class="ctrl-btn" data-act="l">&#9664;<small>LEFT</small></button>
+            <button class="ctrl-btn" data-act="r">&#9654;<small>RIGHT</small></button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Classic D-Pad Layout (Alternative) -->
+      <div class="zone" id="dpadZoneLeft" style="display:none;">
+        <div class="dpad-grid">
+          <div></div>
+          <button class="ctrl-btn" data-act="f">&#9650;<small>FWD</small></button>
+          <div></div>
+          <button class="ctrl-btn" data-act="l">&#9664;<small>LEFT</small></button>
+          <div></div>
+          <button class="ctrl-btn" data-act="r">&#9654;<small>RIGHT</small></button>
+          <div></div>
+          <button class="ctrl-btn" data-act="b">&#9660;<small>BACK</small></button>
+          <div></div>
+        </div>
+      </div>
+
+      <div class="zone" id="dpadZoneRight" style="display:none;">
+        <button class="kick-btn" style="height:min(190px,68%);" data-act="k">KICK<small>SERVO STRIKE</small></button>
+      </div>
+    </section>
+  </main>
+
+  <div class="goal-toast" id="goalToast">GOAL!</div>
+
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+  <script type="module" src="./js/controller.js"></script>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>IKS 4WD RoboSoccer – 3D Playable Bot</title>
+  <link rel="stylesheet" href="./css/game.css">
+</head>
+<body>
+  <div id="viewport"></div>
+
+  <header class="hud-top">
+    <div class="hud-group">
+      <div class="card">
+        <div class="brand">IKS <span>4WD RoboSoccer</span></div>
+        <div class="score-box">
+          <span class="score-lbl">Goals</span>
+          <span class="score-val" id="scoreVal">0</span>
+        </div>
+        <div class="stat">Time: <strong id="timerVal">00:00</strong></div>
+        <div class="stat">Speed: <strong id="speedVal">0.00 m/s</strong></div>
+        <div class="stat" id="kickInfo">Ready to Kick</div>
+      </div>
+    </div>
+
+    <div class="hud-group">
+      <button class="pill waiting" id="connPill" title="Click to show phone pairing code" onclick="document.getElementById('openPairBtn').click()">
+        <span class="dot"></span>
+        <span id="connText">Waiting for Phone</span>
+        <span class="code-chip" id="codeBadge">-----</span>
+      </button>
+      <button class="btn" id="openPairBtn">Pair Phone</button>
+      <button class="btn active" data-cam="follow">Follow</button>
+      <button class="btn" data-cam="broadcast">Broadcast</button>
+      <button class="btn" data-cam="top">Top</button>
+      <button class="btn" data-cam="orbit">Orbit</button>
+      <button class="btn" id="toggleCadBtn">CAD Inspector</button>
+      <button class="btn" id="resetBallBtn">Reset Ball</button>
+      <button class="btn" id="resetBtn">Reset Bot</button>
+      <button class="btn" id="muteBtn">Sound: ON</button>
+    </div>
+  </header>
+
+  <aside class="cad-drawer" id="cadDrawer">
+    <h3>CAD Model Inspector</h3>
+    <button class="btn" id="explodeBtn" style="width:100%;margin-bottom:10px;">Toggle Exploded View</button>
+    <label><input type="checkbox" data-layer="chassis" checked> Chassis (Honeycomb &amp; Lotus)</label>
+    <label><input type="checkbox" data-layer="wheels" checked> 4WD Wheels &amp; BO Motors</label>
+    <label><input type="checkbox" data-layer="elec" checked> Arduino, L298N &amp; HC-05</label>
+    <label><input type="checkbox" data-layer="scoop" checked> Front Scoop &amp; Kicker Servo</label>
+    <div style="margin-top:10px;font-size:12px;color:#94a3b8;">Deck Embossed Label</div>
+    <input type="text" id="labelInput" value="IKS ROBOSOCCER" maxlength="26" aria-label="Deck Label">
+  </aside>
+
+  <div class="goal-banner" id="goalBanner"><span>GOAL!</span></div>
+
+  <footer class="hud-bottom">
+    <div class="input-telemetry" aria-label="Live Robot Control Telemetry">
+      <div class="key-ind" id="indF">FWD</div>
+      <div class="key-ind" id="indB">REV</div>
+      <div class="key-ind" id="indL">LEFT</div>
+      <div class="key-ind" id="indR">RIGHT</div>
+      <div class="key-ind kick" id="indK">KICK</div>
+    </div>
+    <div class="hint-bar">
+      Connect phone with room code &bull; Keyboard test: WASD / Arrows + Space
+    </div>
+  </footer>
+
+  <div class="modal-backdrop" id="pairModal">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2>Connect Mobile Remote Controller</h2>
+        <button class="btn" id="closePairBtn">Hide &amp; View Pitch</button>
+      </div>
+      <div class="modal-grid">
+        <div>
+          <div class="sub-note">
+            Open <strong>controller.html</strong> on any mobile phone and enter this 5-digit code (or scan the QR code):
+          </div>
+          <div class="big-code" id="modalCode">- - - - -</div>
+          <div style="display:flex;gap:8px;margin-bottom:10px;">
+            <button class="btn" id="newCodeBtn">Generate New Code</button>
+            <button class="btn" id="copyUrlBtn">Copy Link</button>
+          </div>
+          <div class="sub-note" id="lanHint">Same Wi-Fi: open the LAN controller link on your phone.</div>
+          <div class="sub-note" id="netHint">Connecting cross-network signaling...</div>
+          <div class="url-row">
+            <input type="text" id="controllerUrlInput" aria-label="Controller Base URL" placeholder="Controller URL (LAN or Public HTTPS)">
+          </div>
+          <div class="sub-note">
+            Tip: For phones on mobile data (different network), run <code>start_public_tunnel.bat</code> or host these static files online and paste that URL above.
+          </div>
+        </div>
+        <div class="qr-box" id="qrBox"></div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+  <script type="module" src="./js/game.js"></script>
+</body>
+</html>

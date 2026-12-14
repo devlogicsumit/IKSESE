@@ -1,0 +1,334 @@
+:root {
+  --bg: #070d18;
+  --panel: #111c30;
+  --border: rgba(148, 163, 184, 0.24);
+  --text: #f8fafc;
+  --muted: #94a3b8;
+  --accent: #38bdf8;
+  --orange: #ff7a1a;
+  --green: #22c55e;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  touch-action: none;
+}
+
+/* Connect Screen */
+.connect-screen {
+  min-height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  touch-action: auto;
+}
+
+.connect-screen.hidden {
+  display: none;
+}
+
+.connect-card {
+  width: min(400px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 22px;
+  padding: 26px 22px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  text-align: center;
+}
+
+.connect-card h1 {
+  margin: 0 0 6px;
+  font-size: 22px;
+}
+
+.connect-card h1 span {
+  color: var(--orange);
+}
+
+.connect-card p {
+  margin: 0 0 18px;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.code-input {
+  width: 100%;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 34px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  padding: 14px 12px;
+  border-radius: 14px;
+  border: 2px solid rgba(56, 189, 248, 0.4);
+  background: #08101f;
+  color: var(--accent);
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.code-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.18);
+}
+
+.connect-btn {
+  width: 100%;
+  margin-top: 14px;
+  padding: 15px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #0284c7, #38bdf8);
+  color: #031525;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+
+.connect-btn:disabled {
+  opacity: 0.6;
+}
+
+.status-msg {
+  margin-top: 12px;
+  min-height: 20px;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.status-msg.err {
+  color: #fb7185;
+}
+
+/* Gamepad Screen */
+.pad-screen {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: env(safe-area-inset-top, 10px) env(safe-area-inset-right, 12px)
+    env(safe-area-inset-bottom, 12px) env(safe-area-inset-left, 12px);
+}
+
+.pad-screen.hidden {
+  display: none;
+}
+
+.pad-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  background: rgba(17, 28, 48, 0.85);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  margin-bottom: 10px;
+}
+
+.pad-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.badge {
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.3);
+  color: var(--accent);
+}
+
+.badge.live {
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.4);
+  color: var(--green);
+}
+
+.pad-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.mini-btn {
+  background: #1a2842;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Main Control Deck */
+.pad-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: center;
+}
+
+@media (max-width: 520px) and (orientation: portrait) {
+  .pad-body {
+    grid-template-columns: 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+}
+
+.zone {
+  height: 100%;
+  background: rgba(17, 28, 48, 0.55);
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  gap: 12px;
+}
+
+/* Split RC Mode Controls */
+.rc-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: min(210px, 92%);
+  height: min(300px, 92%);
+}
+
+.rc-right {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+}
+
+.steer-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  width: min(290px, 96%);
+}
+
+/* D-Pad Mode */
+.dpad-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  gap: 8px;
+  width: min(250px, 90%);
+  aspect-ratio: 1;
+}
+
+.ctrl-btn {
+  flex: 1;
+  min-height: 68px;
+  border-radius: 18px;
+  border: 2px solid rgba(148, 163, 184, 0.28);
+  background: linear-gradient(180deg, #1b2a47, #111c31);
+  color: #e2e8f0;
+  font-size: 20px;
+  font-weight: 800;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  transition: transform 0.05s ease, background 0.05s ease, border-color 0.05s ease;
+}
+
+.ctrl-btn small {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.ctrl-btn.active {
+  transform: scale(0.96);
+  background: linear-gradient(180deg, #38bdf8, #0284c7);
+  border-color: #bae6fd;
+  color: #041322;
+  box-shadow: 0 0 24px rgba(56, 189, 248, 0.55);
+}
+
+.ctrl-btn.active small {
+  color: #041322;
+}
+
+.kick-btn {
+  width: min(220px, 88%);
+  height: min(130px, 44%);
+  min-height: 92px;
+  border-radius: 26px;
+  border: 2px solid rgba(255, 122, 26, 0.65);
+  background: radial-gradient(circle at 30% 25%, #ff9b42, #ea580c);
+  color: #1f0a00;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 12px 30px rgba(234, 88, 12, 0.4);
+  transition: transform 0.05s ease, filter 0.05s ease;
+}
+
+.kick-btn small {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.8;
+}
+
+.kick-btn.active {
+  transform: scale(0.94);
+  filter: brightness(1.18);
+  box-shadow: 0 0 34px rgba(255, 138, 43, 0.85);
+}
+
+.goal-toast {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  transform: translateX(-50%) scale(0.85);
+  background: rgba(34, 197, 94, 0.95);
+  color: #03200e;
+  font-weight: 900;
+  font-size: 18px;
+  padding: 10px 24px;
+  border-radius: 999px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.18s, transform 0.2s;
+  z-index: 40;
+}
+
+.goal-toast.show {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}

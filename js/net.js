@@ -1,9 +1,9 @@
 /**
  * Hybrid Ultra-Low-Latency Networking Layer
  * Supports:
- *   1. Local LAN WebSocket (/ws) -> ~1-3ms on same Wi-Fi/hotspot
+ *   1. Local LAN WebSocket (/ws) -> ~1-3ms on same Wi-Fi/hotspot (when not AP-isolated)
  *   2. WebRTC UDP DataChannel (ordered: false, maxRetransmits: 0) -> direct P2P across networks
- *   3. Public MQTT over WSS (EMQX / HiveMQ) -> cross-network discovery, WebRTC signaling & instant relay fallback
+ *   3. Public MQTT over WSS (EMQX & HiveMQ) -> cross-network discovery, WebRTC signaling & instant relay fallback
  */
 
 const MQTT_BROKERS = [
@@ -31,90 +31,27 @@ function isPrivateLanHost(hostname) {
   return false;
 }
 
-function connectMqtt(onConnect, onMessage, onStatus) {
-  if (typeof window.mqtt === 'undefined') {
-    onStatus?.('offline');
+function openSingleMqtt(url, onConnect, onMessage, onError) {
+  if (typeof window.mqtt === 'undefined') return null;
+  try {
+    const client = window.mqtt.connect(url, {
+      connectTimeout: 6500,
+      reconnectPeriod: 4000,
+      clean: true,
+      clientId: 'iks_' + Math.random().toString(36).slice(2, 10),
+    });
+
+    client.on('connect', () => onConnect?.(client));
+    client.on('message', (topic, payload) => {
+      try {
+        onMessage?.(JSON.parse(payload.toString()), topic, client);
+      } catch {}
+    });
+    client.on('error', (err) => onError?.(err, client));
+    return client;
+  } catch {
     return null;
   }
-
-  let idx = 0;
-  let closed = false;
-  let client = null;
-
-  function tryBroker() {
-    if (closed || idx >= MQTT_BROKERS.length) {
-      if (!closed) onStatus?.('unavailable');
-      return;
-    }
-    const url = MQTT_BROKERS[idx];
-    try {
-      client = window.mqtt.connect(url, {
-        connectTimeout: 4500,
-        reconnectPeriod: 0,
-        clean: true,
-        clientId: 'iks_' + Math.random().toString(36).slice(2, 10),
-      });
-
-      const failTimer = setTimeout(() => {
-        if (client && !client.connected) {
-          try { client.end(true); } catch {}
-          idx++;
-          tryBroker();
-        }
-      }, 4800);
-
-      client.on('connect', () => {
-        clearTimeout(failTimer);
-        onStatus?.('connected');
-        onConnect?.(client);
-      });
-
-      client.on('message', (topic, payload) => {
-        try {
-          const data = JSON.parse(payload.toString());
-          onMessage?.(data, topic);
-        } catch {}
-      });
-
-      client.on('error', () => {
-        clearTimeout(failTimer);
-        if (client && !client.connected) {
-          try { client.end(true); } catch {}
-          idx++;
-          tryBroker();
-        }
-      });
-    } catch {
-      idx++;
-      tryBroker();
-    }
-  }
-
-  tryBroker();
-
-  return {
-    publish(topic, obj) {
-      if (client && client.connected) {
-        try {
-          client.publish(topic, JSON.stringify(obj), { qos: 0 });
-          return true;
-        } catch {}
-      }
-      return false;
-    },
-    subscribe(topic) {
-      if (client && client.connected) {
-        client.subscribe(topic, { qos: 0 });
-      }
-    },
-    isConnected() {
-      return Boolean(client && client.connected);
-    },
-    close() {
-      closed = true;
-      try { client?.end(true); } catch {}
-    },
-  };
 }
 
 export class ScreenNetwork {
@@ -122,17 +59,17 @@ export class ScreenNetwork {
     this.code = String(code).toUpperCase();
     this.cb = callbacks;
     this.ws = null;
-    this.mqtt = null;
+    this.mqttClients = [];
+    this.activeMqttClient = null;
     this.pc = null;
     this.dc = null;
     this.lastSeq = -1;
     this.connectedVia = null; // 'ws-lan' | 'webrtc' | 'ws-tunnel' | 'mqtt'
     this.peerConnected = false;
     this.closed = false;
-    this.lastPacketAt = 0;
 
     this._initLocalWs();
-    this._initMqtt();
+    this._initMqttAll();
   }
 
   get c2sTopic() {
@@ -168,14 +105,43 @@ export class ScreenNetwork {
     } catch {}
   }
 
-  _initMqtt() {
-    this.mqtt = connectMqtt(
-      (client) => {
-        client.subscribe(this.c2sTopic, { qos: 0 });
-      },
-      (msg) => this._handleInbound(msg, 'mqtt'),
-      (status) => this.cb.onCloudStatus?.(status)
-    );
+  _initMqttAll() {
+    if (typeof window.mqtt === 'undefined') {
+      this.cb.onCloudStatus?.('offline');
+      return;
+    }
+
+    let anyConnected = false;
+    let failCount = 0;
+
+    MQTT_BROKERS.forEach((url) => {
+      const c = openSingleMqtt(
+        url,
+        (client) => {
+          if (this.closed) {
+            try { client.end(true); } catch {}
+            return;
+          }
+          client.subscribe(this.c2sTopic, { qos: 0 });
+          if (!this.activeMqttClient) this.activeMqttClient = client;
+          if (!anyConnected) {
+            anyConnected = true;
+            this.cb.onCloudStatus?.('connected');
+          }
+        },
+        (msg, _topic, client) => {
+          this.activeMqttClient = client;
+          this._handleInbound(msg, 'mqtt');
+        },
+        () => {
+          failCount++;
+          if (!anyConnected && failCount >= MQTT_BROKERS.length) {
+            this.cb.onCloudStatus?.('unavailable');
+          }
+        }
+      );
+      if (c) this.mqttClients.push(c);
+    });
   }
 
   _handleInbound(msg, source) {
@@ -233,7 +199,6 @@ export class ScreenNetwork {
         if (msg.q <= this.lastSeq && this.lastSeq - msg.q < 500) return;
         this.lastSeq = msg.q;
       }
-      this.lastPacketAt = performance.now();
       if (!this.peerConnected || source === 'webrtc' || source === 'ws-lan') {
         this._markPeerOnline(source);
       }
@@ -290,7 +255,22 @@ export class ScreenNetwork {
   }
 
   _sendMqtt(obj) {
-    this.mqtt?.publish(this.s2cTopic, obj);
+    const payload = JSON.stringify(obj);
+    if (this.activeMqttClient?.connected) {
+      try {
+        this.activeMqttClient.publish(this.s2cTopic, payload, { qos: 0 });
+        return true;
+      } catch {}
+    }
+    for (const c of this.mqttClients) {
+      if (c.connected) {
+        try {
+          c.publish(this.s2cTopic, payload, { qos: 0 });
+          return true;
+        } catch {}
+      }
+    }
+    return false;
   }
 
   sendState(stateObj) {
@@ -301,7 +281,7 @@ export class ScreenNetwork {
     if (this.ws && this.ws.readyState === 1) {
       try { this.ws.send(payload); return; } catch {}
     }
-    this.mqtt?.publish(this.s2cTopic, { t: 's', ...stateObj });
+    this._sendMqtt({ t: 's', ...stateObj });
   }
 
   _closeRtc() {
@@ -315,7 +295,10 @@ export class ScreenNetwork {
     this.closed = true;
     this._closeRtc();
     try { this.ws?.close(); } catch {}
-    this.mqtt?.close();
+    this.mqttClients.forEach((c) => {
+      try { c.end(true); } catch {}
+    });
+    this.mqttClients = [];
   }
 }
 
@@ -325,13 +308,15 @@ export class ControllerNetwork {
     this.cb = callbacks;
     this.ws = null;
     this.wsJoined = false;
-    this.mqtt = null;
+    this.mqttClient = null;
     this.mqttAcked = false;
     this.pc = null;
     this.dc = null;
+    this.rtcStarted = false;
     this.seq = 0;
     this.closed = false;
     this.pingTimer = null;
+    this.helloTimer = null;
     this.timeoutTimer = null;
     this.hasConnectedOnce = false;
   }
@@ -344,14 +329,17 @@ export class ControllerNetwork {
   }
 
   connect() {
+    this.cb.onStatus?.(`Looking up room ${this.code}...`);
     this._initLocalWs();
-    this._initMqtt();
+    this._initMqttWithFallback(0);
 
     this.timeoutTimer = setTimeout(() => {
       if (!this.hasConnectedOnce && !this.closed) {
-        this.cb.onError?.(`No game found for code ${this.code}. Check the code on the Big Screen.`);
+        this.cb.onError?.(
+          `No active Big Screen found for code ${this.code}. Keep the game open on the Big Screen and check the 5-digit code.`
+        );
       }
-    }, 5500);
+    }, 12000);
 
     this.pingTimer = setInterval(() => {
       if (this.hasConnectedOnce) {
@@ -393,20 +381,60 @@ export class ControllerNetwork {
     } catch {}
   }
 
-  _initMqtt() {
-    this.mqtt = connectMqtt(
+  _initMqttWithFallback(idx) {
+    if (this.closed || typeof window.mqtt === 'undefined' || idx >= MQTT_BROKERS.length) return;
+    const url = MQTT_BROKERS[idx];
+    let connectedThis = false;
+
+    const failTimer = setTimeout(() => {
+      if (!connectedThis && !this.closed) {
+        try { this.mqttClient?.end(true); } catch {}
+        this._initMqttWithFallback(idx + 1);
+      }
+    }, 5500);
+
+    this.mqttClient = openSingleMqtt(
+      url,
       (client) => {
-        client.subscribe(this.s2cTopic, { qos: 0 });
-        this.mqtt.publish(this.c2sTopic, { t: 'hello', code: this.code });
-        this._startWebRtc();
+        connectedThis = true;
+        clearTimeout(failTimer);
+        if (this.closed) {
+          try { client.end(true); } catch {}
+          return;
+        }
+        this.cb.onStatus?.(`Cloud relay connected, pairing with room ${this.code}...`);
+        client.subscribe(this.s2cTopic, { qos: 0 }, () => {
+          this._sendHello();
+          clearInterval(this.helloTimer);
+          this.helloTimer = setInterval(() => {
+            if (!this.mqttAcked && !this.closed) {
+              this._sendHello();
+            } else {
+              clearInterval(this.helloTimer);
+            }
+          }, 700);
+        });
       },
       (msg) => this._handleInbound(msg),
-      () => {}
+      () => {
+        if (!connectedThis && !this.closed) {
+          clearTimeout(failTimer);
+          try { this.mqttClient?.end(true); } catch {}
+          this._initMqttWithFallback(idx + 1);
+        }
+      }
     );
   }
 
+  _sendHello() {
+    if (this.mqttClient?.connected) {
+      this.mqttClient.publish(this.c2sTopic, JSON.stringify({ t: 'hello', code: this.code }), { qos: 0 });
+    }
+  }
+
   async _startWebRtc() {
-    if (typeof RTCPeerConnection === 'undefined') return;
+    if (this.rtcStarted || typeof RTCPeerConnection === 'undefined') return;
+    this.rtcStarted = true;
     try {
       const pc = new RTCPeerConnection({ iceServers: ICE_SERVERS });
       this.pc = pc;
@@ -423,21 +451,25 @@ export class ControllerNetwork {
       };
 
       pc.onicecandidate = (e) => {
-        if (e.candidate) {
-          this.mqtt?.publish(this.c2sTopic, { t: 'rtc-ice', candidate: e.candidate });
+        if (e.candidate && this.mqttClient?.connected) {
+          this.mqttClient.publish(this.c2sTopic, JSON.stringify({ t: 'rtc-ice', candidate: e.candidate }), { qos: 0 });
         }
       };
 
       const offer = await pc.createOffer();
       await pc.setLocalDescription(offer);
-      this.mqtt?.publish(this.c2sTopic, { t: 'rtc-offer', sdp: pc.localDescription });
+      if (this.mqttClient?.connected) {
+        this.mqttClient.publish(this.c2sTopic, JSON.stringify({ t: 'rtc-offer', sdp: pc.localDescription }), { qos: 0 });
+      }
     } catch {}
   }
 
   _handleInbound(msg) {
     if (msg.t === 'ack') {
       this.mqttAcked = true;
+      clearInterval(this.helloTimer);
       this._notifyConnected();
+      this._startWebRtc();
       return;
     }
     if (msg.t === 'rtc-answer' && msg.sdp && this.pc) {
@@ -474,7 +506,7 @@ export class ControllerNetwork {
     if (this.wsJoined && this.ws?.readyState === 1 && isLan) return 'LAN WS';
     if (this.dc && this.dc.readyState === 'open') return 'WebRTC P2P';
     if (this.wsJoined && this.ws?.readyState === 1) return 'Tunnel WS';
-    if (this.mqttAcked && this.mqtt?.isConnected()) return 'Cloud WSS';
+    if (this.mqttAcked && this.mqttClient?.connected) return 'Cloud WSS';
     return 'Connecting';
   }
 
@@ -496,8 +528,11 @@ export class ControllerNetwork {
       this.ws.send(json);
       return true;
     }
-    if (this.mqtt?.isConnected()) {
-      return this.mqtt.publish(this.c2sTopic, obj);
+    if (this.mqttClient?.connected) {
+      try {
+        this.mqttClient.publish(this.c2sTopic, json, { qos: 0 });
+        return true;
+      } catch {}
     }
     return false;
   }
@@ -518,10 +553,11 @@ export class ControllerNetwork {
   destroy() {
     this.closed = true;
     clearTimeout(this.timeoutTimer);
+    clearInterval(this.helloTimer);
     clearInterval(this.pingTimer);
     try { this.dc?.close(); } catch {}
     try { this.pc?.close(); } catch {}
     try { this.ws?.close(); } catch {}
-    this.mqtt?.close();
+    try { this.mqttClient?.end(true); } catch {}
   }
 }

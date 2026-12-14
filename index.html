@@ -79,17 +79,20 @@
             Open <strong>controller.html</strong> on any mobile phone and enter this 5-digit code (or scan the QR code):
           </div>
           <div class="big-code" id="modalCode">- - - - -</div>
-          <div style="display:flex;gap:8px;margin-bottom:10px;">
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <button class="btn" id="newCodeBtn">Generate New Code</button>
             <button class="btn" id="copyUrlBtn">Copy Link</button>
+            <button class="btn" id="useCloudUrlBtn">Cloud QR (Wi-Fi / 4G)</button>
+            <button class="btn" id="useLanUrlBtn">Local LAN QR</button>
           </div>
-          <div class="sub-note" id="lanHint">Same Wi-Fi: open the LAN controller link on your phone.</div>
+          <div class="sub-note" id="lanHint">Local LAN: checking server IP...</div>
           <div class="sub-note" id="netHint">Connecting cross-network signaling...</div>
           <div class="url-row">
-            <input type="text" id="controllerUrlInput" aria-label="Controller Base URL" placeholder="Controller URL (LAN or Public HTTPS)">
+            <input type="text" id="controllerUrlInput" aria-label="Controller Base URL" placeholder="Controller URL (HTTPS or LAN)">
           </div>
+          <div class="sub-note" id="qrTargetNote" style="word-break:break-all;color:#cbd5e1;"></div>
           <div class="sub-note">
-            Tip: For phones on mobile data (different network), run <code>start_public_tunnel.bat</code> or host these static files online and paste that URL above.
+            Scan the QR code or open the link above on your phone and enter the 5-digit code. (Use <strong>Cloud QR</strong> on campus Wi-Fi or mobile data; use <strong>Local LAN QR</strong> only for offline hotspots.)
           </div>
         </div>
         <div class="qr-box" id="qrBox"></div>

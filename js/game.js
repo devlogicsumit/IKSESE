@@ -838,7 +838,12 @@ function getOrCreateCode() {
 }
 
 let roomCode = getOrCreateCode();
-let lanBaseUrl = `${location.origin}/controller.html`;
+const PUBLIC_CONTROLLER_URL = 'https://devlogicsumit.github.io/IKSESE/controller.html';
+const isLocalHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+const selfControllerUrl = new URL('controller.html', location.href).href;
+let lanBaseUrl = selfControllerUrl;
+let userEditedUrl = false;
+let cloudReady = false;
 let network = null;
 
 function renderQr(url) {
@@ -851,7 +856,7 @@ function renderQr(url) {
     const qr = window.qrcode(0, 'M');
     qr.addData(url);
     qr.make();
-    qrBox.innerHTML = qr.createSvgTag({ cellSize: 5, margin: 2 });
+    qrBox.innerHTML = qr.createSvgTag(5, 2);
   } catch {
     qrBox.innerHTML = `<div class="qr-fallback">Code: ${roomCode}</div>`;
   }
@@ -860,12 +865,15 @@ function renderQr(url) {
 function updatePairingLinks() {
   codeBadge.textContent = roomCode;
   modalCode.textContent = roomCode.split('').join(' ');
-  const base = (controllerUrlInput.value || lanBaseUrl).trim().replace(/\/+$/, '');
+  const fallbackBase = isLocalHost ? PUBLIC_CONTROLLER_URL : selfControllerUrl;
+  const base = (controllerUrlInput.value || fallbackBase).trim().replace(/\/+$/, '');
   const fullUrl = base.includes('controller.html')
     ? `${base}?code=${roomCode}`
     : `${base}/controller.html?code=${roomCode}`;
   renderQr(fullUrl);
   $('copyUrlBtn').dataset.url = fullUrl;
+  const note = $('qrTargetNote');
+  if (note) note.textContent = `QR target: ${fullUrl}`;
 }
 
 function setConnStatus(status, via = '') {
@@ -898,9 +906,19 @@ function initNetwork() {
     onPeerLeft: () => setConnStatus('waiting'),
     onCloudStatus: (st) => {
       if (st === 'connected') {
+        cloudReady = true;
         netHint.textContent = 'Cross-network signaling ready (WebRTC + Cloud WSS).';
+        if (isLocalHost && !userEditedUrl) {
+          controllerUrlInput.value = PUBLIC_CONTROLLER_URL;
+          updatePairingLinks();
+        }
       } else {
+        cloudReady = false;
         netHint.textContent = 'Local LAN mode (internet signaling unavailable).';
+        if (isLocalHost && !userEditedUrl && lanBaseUrl !== selfControllerUrl) {
+          controllerUrlInput.value = lanBaseUrl;
+          updatePairingLinks();
+        }
       }
     },
     onControl: (pkt) => {
@@ -914,24 +932,30 @@ function initNetwork() {
   });
 }
 
+// Default QR URL: on localhost use Cloud HTTPS URL (works even on AP-isolated campus Wi-Fi & 4G/5G);
+// on deployed HTTPS (e.g. GitHub Pages) use its own controller.html path preserving /IKSESE/.
+controllerUrlInput.value = isLocalHost ? PUBLIC_CONTROLLER_URL : selfControllerUrl;
+updatePairingLinks();
+
 // Fetch LAN IP info from local Python server if running locally
 fetch('/api/info')
   .then((r) => (r.ok ? r.json() : null))
   .then((info) => {
     if (info && info.lanControllerBase) {
       lanBaseUrl = info.lanControllerBase;
-      if (!controllerUrlInput.value) controllerUrlInput.value = lanBaseUrl;
-      lanHint.textContent = `Same Wi-Fi LAN: ${info.lanControllerBase}`;
-      updatePairingLinks();
+      lanHint.textContent = `Local LAN URL: ${info.lanControllerBase}`;
+      if (!cloudReady && isLocalHost && !userEditedUrl) {
+        controllerUrlInput.value = lanBaseUrl;
+        updatePairingLinks();
+      }
+    } else {
+      lanHint.textContent = `Controller URL: ${selfControllerUrl}`;
     }
   })
   .catch(() => {
-    controllerUrlInput.value = `${location.origin}/controller.html`;
-    updatePairingLinks();
+    lanHint.textContent = `Controller URL: ${selfControllerUrl}`;
   });
 
-controllerUrlInput.value = lanBaseUrl;
-updatePairingLinks();
 initNetwork();
 
 // UI Event Wiring
@@ -943,7 +967,20 @@ $('newCodeBtn').onclick = () => {
   updatePairingLinks();
   initNetwork();
 };
-controllerUrlInput.addEventListener('input', updatePairingLinks);
+$('useCloudUrlBtn').onclick = () => {
+  userEditedUrl = true;
+  controllerUrlInput.value = PUBLIC_CONTROLLER_URL;
+  updatePairingLinks();
+};
+$('useLanUrlBtn').onclick = () => {
+  userEditedUrl = true;
+  controllerUrlInput.value = lanBaseUrl;
+  updatePairingLinks();
+};
+controllerUrlInput.addEventListener('input', () => {
+  userEditedUrl = true;
+  updatePairingLinks();
+});
 $('copyUrlBtn').onclick = async () => {
   try {
     await navigator.clipboard.writeText($('copyUrlBtn').dataset.url || '');

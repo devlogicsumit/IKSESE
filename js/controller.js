@@ -101,6 +101,10 @@ padScreen.addEventListener('pointerdown', onPointerDown, { passive: false });
 padScreen.addEventListener('pointermove', onPointerMove, { passive: false });
 padScreen.addEventListener('pointerup', onPointerEnd, { passive: false });
 padScreen.addEventListener('pointercancel', onPointerEnd, { passive: false });
+padScreen.addEventListener('contextmenu', (e) => e.preventDefault());
+document.querySelector('.pad-body')?.addEventListener('touchstart', (e) => {
+  if (e.target?.closest?.('[data-act]')) e.preventDefault();
+}, { passive: false });
 
 window.addEventListener('blur', () => {
   activePointers.clear();
@@ -154,6 +158,7 @@ function startConnect(rawCode) {
 
   net?.destroy();
   net = new ControllerNetwork(code, {
+    onStatus: (msg) => setStatus(msg),
     onConnected: (via) => {
       viaBadge.textContent = via;
       navigator.vibrate?.([30, 40, 30]);
